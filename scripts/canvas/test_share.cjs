@@ -1,0 +1,10 @@
+const assert = require('node:assert/strict');
+const {scope, page} = require('./share.cjs');
+const ip = '192.168.0.129';
+const allow = scope(ip, [{address:ip,cidr:ip+'/25'}]);
+assert(allow('192.168.0.130'));
+for (const addr of ['192.168.0.12','192.168.0.128','192.168.0.255','127.0.0.1','::1']) assert(!allow(addr));
+for (const addr of ['0.0.0.0','::','172.32.1.2','127.0.0.1']) assert.throws(()=>scope(addr,[]));
+const output = page({time:'PRIVATE', views:{local:{DONE:17,branch:'PRIVATE',READY:'PRIVATE'}}});
+assert(output.includes('>17<') && !output.includes('PRIVATE'));
+console.log('PASS · 只读聚合白名单与子网范围（未监听）');
