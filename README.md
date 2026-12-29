@@ -28,9 +28,9 @@ Starter 2.0 支持通过一条命令从当前已提交的模板新建项目，�
 
 ## 手动使用本模板
 
-1. 在 GitHub 点击 **Use this template**（或复制本目录）创建你的新项目仓库。
+1. 先核对目标版本含 `scripts/canvas/VERSION`。GitHub 的 **Use this template** 默认使用默认分支。若所需版本尚在功能分支，请检出对应分支按上文初始化，或使用该提交的干净导出包。不要复制本地 .git、origin 和历史快照。
 2. 打开 [START-NEW-PROJECT.md](START-NEW-PROJECT.md)，按 **15 分钟填空清单**替换占位符。
-3. 将 [FIRST-PROMPT.md](FIRST-PROMPT.md) 发给主控 AI，完成 `W0` 基线校验后即可开工。
+3. 将 [FIRST-PROMPT.md](FIRST-PROMPT.md) 发给主控 AI，完成 `W0` 基线校验与首批候选规划。进入 W1 后按协议另行取得开工授权。
 
 ## 核心文件导览
 

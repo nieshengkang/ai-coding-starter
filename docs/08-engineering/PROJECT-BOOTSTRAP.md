@@ -13,19 +13,19 @@ python -I -B -X utf8 scripts/bootstrap.py --target ../inventory --name '仓储�
 ```
 
 - 个人 MVP 可用 `--mode lite --platform mobile`。多人、多端和并行开发可用 full。纯 API 选 backend。桌面工作台选 desktop。通用站点选 web。目标路径必须在模板和已有 Git 仓库之外，且尚不存在。
-- 可选 `--owner`、`--backend`、`--frontend`、`--storage`。未指定的决定留在 W0 核对。移动端选 `--brand-ip` 和 `--motion` 追加品牌角色与动效。只要治理模板时选 `--no-canvas`。参数不放凭据或业务秘密。
+- 可选 `--owner`、`--backend`、`--frontend`、`--storage`。未指定的决定留在 W0 核对。移动端选 `--brand-ip` 和 `--motion` 追加品牌角色与动效。选 `--no-canvas` 会跳过首次构建并将 canvas.enabled 设为 false。完整模板仍会带入版本化脚本。要恢复全景，先启用该开关，再运行第三节的 build 命令。参数不放凭据或业务秘密。
 - Git 模板取当前 HEAD 中允许的文件，工作树中的临时改动不会被带入。下载版仅使用可信干净的完整解压目录。先在同级临时目录初始化本地 main，生成成功后再交付。不会自动提交、绑定 origin、推送、启动监听、开通共享或改写来源仓库。
 - `.ai/project-config.json` 记录模板提交、端型、设计步骤和工具开关。生产脚本和 VERSION 随新项目固定，存量项目无自动升级。SSOT、已批准裁决和技术基线仍是规则依据。
 
 ## 2. 在新项目中完成 W0
 
-读 AGENTS.md、WORK_STATE.md 和 FIRST-PROMPT.md。按业务修改待核对草案、边界、角色、审核人和项目级检查命令。只有治理框架时，不能把 CI 配置的存在当作业务测试已通过。项目仍处于 W0，形成首批候选切片与人工待决项。开工、合并和发布依项目授权分别处理。
+读 AGENTS.md、WORK_STATE.md 和 FIRST-PROMPT.md。按业务修改待核对草案、边界、角色、审核人和项目级检查命令。全景自检会提示 W0 阶段 AGENTS.md、SSOT 和技术基线中的占位符，业务内容仍由主控审核。只有治理框架时，不能把 CI 配置的存在当作业务测试已通过。项目仍处于 W0，形成首批候选切片与人工待决项。开工、合并和发布依项目授权分别处理。
 
 任务卡用 planning/issues/<ID>.md。台账的 notes 可填 `issues/<ID>.md`，source 与 pr_or_evidence 可填仓库相对路径。可选列 feature_id 用于功能归组。候选 CSV 放在 planning/progress/<日期>/<专题>/ISSUE_CATALOG.csv，按编号去重且独立计数。正式任务与工作状态由主控维护。设计交接参见[场景关联](../06-prototype/README.md)。
 
 ## 3. 打开全景
 
-初始 HTML 和 Markdown 在 docs/diagram/ 下，均是本机资料，已加入忽略规则。双击“研发全景.html”打开离线快照。持续更新需在新项目根目录使用控制台打印出的本机地址。
+默认启用时，初始 HTML 和 Markdown 在 docs/diagram/ 下，均是本机资料，已加入忽略规则。双击“研发全景.html”打开离线快照。持续更新需在新项目根目录使用控制台打印出的本机地址。
 
 | 意图 | 命令 |
 |---|---|
