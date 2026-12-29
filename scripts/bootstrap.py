@@ -41,6 +41,10 @@ CANVAS = {"scripts/canvas_panel.py"} | {
     "scripts/canvas/" + name
     for name in ("VERSION", "dashboard.html", "data.py", "server.py", "vcs.py", "share.cjs")
 }
+COCKPIT = frozenset({
+    "scripts/canvas/cockpit.html", "scripts/canvas/cockpit.py",
+    "scripts/Manage-CanvasSync.ps1", "scripts/启动研发全景控制台.bat",
+})
 PLATFORMS = ("mobile", "desktop", "admin-web", "web", "backend")
 ENV = {k: v for k, v in os.environ.items() if not k.upper().startswith("GIT_")}
 ENV.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1", GIT_NO_LAZY_FETCH="1",
@@ -53,9 +57,15 @@ def git(root: Path, *args: str) -> bytes:
     )
 
 
-def load_template(root: Path, no_canvas: bool) -> tuple[dict[str, bytes], str]:
+def load_template(root: Path, no_canvas: bool, canvas_template: str = "classic") -> tuple[dict[str, bytes], str]:
     """Use a fixed manifest. Never copy working-tree files on top of a Git snapshot."""
     allowed = BASE | SUPPORT | CANVAS
+    if canvas_template == "cockpit":
+        if no_canvas:
+            raise ValueError("--canvas-template cockpit 不能与 --no-canvas 同时使用")
+        allowed |= COCKPIT
+    elif canvas_template != "classic":
+        raise ValueError(f"未知全景模板 {canvas_template}")
     files = {}
     if (root / ".git").exists():
         revision = git(root, "rev-parse", "--verify", "HEAD^{commit}").decode().strip()
@@ -97,6 +107,10 @@ def load_template(root: Path, no_canvas: bool) -> tuple[dict[str, bytes], str]:
             raise ValueError("模板缺少完整研发全景，请换用新版模板或显式使用 --no-canvas")
         for name in CANVAS:
             files.pop(name, None)
+    if canvas_template == "cockpit":
+        missing = sorted(name for name in COCKPIT if not files.get(name, b"").strip())
+        if missing:
+            raise ValueError(f"模板缺少 cockpit 文件 {', '.join(missing)}，请换用完整模板或选择 classic")
     return files, revision
 
 
@@ -120,7 +134,8 @@ def configuration(args, revision):
         "architecture": {key: getattr(args, key) for key in ("backend", "frontend", "storage")},
         "development": {"integrationBranch": "develop", "releaseBranch": "main"},
         "canvas": {
-            "enabled": not args.no_canvas, "localIntervalSeconds": 5, "remoteIntervalSeconds": 120,
+            "enabled": not args.no_canvas, "template": args.canvas_template,
+            "localIntervalSeconds": 5, "remoteIntervalSeconds": 120,
             "fetchRemote": False, "githubMetadata": False, "lanSharing": False,
         },
     }
@@ -147,6 +162,9 @@ def materialize(folder: Path, files: dict[str, bytes], config: dict, args):
         if name not in {"AGENTS.md", "FIRST-PROMPT.md", "WORK_STATE.md", ".ai/OWNERSHIP.md",
                         ".github/CODEOWNERS", *drafts}:
             (folder / name).parent.mkdir(parents=True, exist_ok=True)
+            if name in COCKPIT and name.endswith((".ps1", ".bat")):
+                # Git archives can store LF. Keep the original encoding and BOM.
+                data = data.replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
             (folder / name).write_bytes(data)
             continue
         body = data.decode("utf-8-sig").replace("\r\n", "\n")
@@ -179,14 +197,22 @@ def materialize(folder: Path, files: dict[str, bytes], config: dict, args):
           f"# {args.name} · 需求草案\n\n目标为 {args.goal or '待确认'}。\n\n"
           f"涉及平台 {', '.join(args.platform)}。\n\n"
           "待核对目标角色、首条业务闭环、异常恢复、权限、验收条件与本期范围。\n")
+    canvas_help = ""
+    if not args.no_canvas:
+        canvas_help = ("\n打开 [研发全景](docs/diagram/研发全景.html) 查看快照，"
+                       "运行 `python scripts/canvas_panel.py` 开启本机监听。\n")
+        if args.canvas_template == "cockpit":
+            canvas_help += ("Windows 可双击 `scripts/启动研发全景控制台.bat`。"
+                            "如需切换模板，将 `.ai/project-config.json` 的 `canvas.template` "
+                            "设为 `classic`（经典版）或 `cockpit`（控制台），"
+                            "运行 `python scripts/canvas_panel.py build` 重新生成快照。\n")
     write("README.md", f"# {args.name}\n\n{args.mode} · {', '.join(args.platform)}\n\n"
           "先读 [AGENTS](AGENTS.md) 与 [当前状态](WORK_STATE.md)，再按 [首次提示词](FIRST-PROMPT.md) 完成 W0 校验。\n\n"
           "1. 核对 [业务草案](docs/00-ssot/01-SSOT-DRAFT.md)、[需求草案](docs/01-prd/01-PRD-DRAFT.md)"
           "与 [技术草案](docs/02-architecture/01-TECH-BASELINE-DRAFT.md)。\n"
           "2. 明确审核人、所有权与实际 CI，确认 V1 边界和必测场景。\n"
           "3. 初始分支 main 暂无提交。经授权建立首个基线提交后再创建 develop。\n"
-          + ("\n打开 [研发全景](docs/diagram/研发全景.html) 查看快照，"
-             "运行 `python scripts/canvas_panel.py` 开启本机监听。\n" if not args.no_canvas else ""))
+          + canvas_help)
 
 
 def create(args):
@@ -197,7 +223,7 @@ def create(args):
     target = requested.resolve()
     if target.is_relative_to(template) or any(os.path.lexists(p / ".git") for p in target.parents):
         raise ValueError("目标不能位于模板或已有 Git 项目内")
-    files, revision = load_template(template, args.no_canvas)
+    files, revision = load_template(template, args.no_canvas, args.canvas_template)
     config = configuration(args, revision)
     target.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix=".bootstrap-", dir=target.parent) as tmp:
@@ -237,6 +263,8 @@ def main():
         parser.add_argument("--" + opt, type=field)
     parser.add_argument("--brand-ip", action="store_true", help="Include mobile 02 and 04")
     parser.add_argument("--motion", action="store_true", help="Include mobile 07")
+    parser.add_argument("--canvas-template", choices=("classic", "cockpit"), default="classic",
+                        help="Choose the classic dashboard (default) or desktop cockpit")
     parser.add_argument("--no-canvas", action="store_true", help="Skip the first local build and disable canvas")
     args = parser.parse_args()
     args.platform = list(dict.fromkeys(args.platform))
