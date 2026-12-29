@@ -24,7 +24,7 @@ class CanvasStartupTest(unittest.TestCase):
         self.startup = self.base / "fake-login"
         self.startup.mkdir()
 
-    def project(self, name):
+    def project(self, name, layout="cockpit"):
         root = self.base / name / "同名项目"
         scripts = root / "scripts"
         scripts.mkdir(parents=True)
@@ -39,7 +39,7 @@ class CanvasStartupTest(unittest.TestCase):
         (scripts / SCRIPT).write_text(script.replace(location, "'" + str(self.startup).replace("'", "''") + "'"),
                                       "utf-8-sig")
         cfg = dict(name=name, mode="LITE", development=dict(integrationBranch="develop", releaseBranch="main"),
-                   canvas=dict(enabled=True, localIntervalSeconds=2))
+                   canvas=dict(enabled=True, template=layout, localIntervalSeconds=2))
         (root / ".ai").mkdir()
         (root / ".ai/project-config.json").write_text(json.dumps(cfg), "utf-8")
         (root / "WORK_STATE.md").write_text("- **CURRENT_STATUS**: 测试中\n", "utf-8")
@@ -70,10 +70,12 @@ class CanvasStartupTest(unittest.TestCase):
         return json.loads(proc.stdout)
 
     def test_local_reuse_and_scoped_login(self):
-        first, second = self.project("项目甲"), self.project("项目乙")
+        first, second = self.project("项目甲"), self.project("项目乙", layout="classic")
         self.assertFalse(self.manage(first, "status")["active"])
         a = self.manage(first, "start", batch=True)
         self.assertTrue(a["active"])
+        self.assertFalse(a["error"])
+        self.assertIn("研发驾驶舱", (first / "docs/diagram/研发全景.html").read_text("utf8"))
         self.assertRegex(a["url"], r"^http://127\.0\.0\.1:\d+/$")
         self.assertEqual(self.manage(first, "start")["pid"], a["pid"])
         self.assertFalse(a["loginEnabled"])

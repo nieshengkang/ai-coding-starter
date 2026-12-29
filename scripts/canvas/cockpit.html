@@ -17,7 +17,7 @@ header{position:sticky;top:0;z-index:4;border-bottom:1px solid var(--line);backg
 nav{height:100%;flex:1;justify-content:space-between;gap:12px}nav a{height:100%;position:relative;display:grid;place-items:center;color:#324969}nav .on{color:var(--blue);font-weight:600}nav .on:after{position:absolute;bottom:0;content:"";height:3px;left:0;right:0;background:#3958ff;border-radius:6px 6px 0 0}
 .find,#stamp{display:flex;align-items:center;gap:10px;background:#f5f8fe;border:1px solid var(--line);border-radius:10px;padding:7px 10px;color:var(--sub)}kbd{font:12px system-ui;border:1px solid #c7d6ef;padding:0 6px;border-radius:5px;background:white}#stamp{font-size:11px;background:#f8fafe;border-radius:7px}
 main{width:min(1260px,96%);margin:22px auto 44px}.box,.hero{border:1px solid var(--line);background:white;border-radius:16px;padding:20px;min-width:0}.box{box-shadow:0 2px 6px #14346304}.hero{position:relative;overflow:hidden;padding:16px 26px 18px;background:linear-gradient(115deg,#eff5ff 23%,#dee7ff 67%,#e6e6ff);border-radius:20px;border-color:#d7e4ff}
-.hero .art{height:100%;position:absolute;top:0;right:0;pointer-events:none}.hero>div{position:relative}.hero .row:first-of-type{gap:8px;margin-bottom:6px}.hero h1{margin-right:8px}
+.hero .art{height:100%;position:absolute;top:0;right:0;pointer-events:none}.hero>div{position:relative}.hero .row:first-of-type{gap:8px;margin-bottom:6px;max-width:calc(100% - 260px);flex-wrap:nowrap}.hero .pill{min-width:0}.hero h1{white-space:nowrap}.hero h1{margin-right:8px}
 .pill{font-size:12px;font-weight:550;white-space:nowrap;width:fit-content;max-width:330px;display:inline-flex;gap:5px;padding:1px 9px;border-radius:18px;border:1px solid color-mix(in srgb,var(--c) 20%,white);color:var(--c);background:var(--p)}.tile{justify-content:center;flex:none;width:40px;height:40px;border-radius:12px;color:var(--c);background:var(--p)}
 .blue{--c:#245cff;--p:#edf5ff}.violet{--c:#6158f7;--p:#eff0ff}.green{--c:#008e82;--p:#e4f8f5}.amber{--c:#bc5308;--p:#fff6eb}.purple{--c:#7c40f1;--p:#f5f0ff}.grey{--c:#526889;--p:#f2f6fa}.dot{display:inline-block;width:7px;height:7px;flex:none;border-radius:50%;background:currentColor}
 .btn{display:inline-flex;justify-content:center;white-space:nowrap;gap:7px;padding:5px 12px;font-size:12px;font-weight:550;background:white;border-radius:10px;border:1px solid #c6d5eb;color:var(--ink)}.btn:hover,.btn.on{color:var(--blue);border-color:#7ca0ff;background:#f5f8ff;text-decoration:none}.btn.primary{color:white;border-color:transparent;background:linear-gradient(120deg,#265ff4,#4948ec);box-shadow:0 4px 10px #355cdb29}
@@ -99,7 +99,10 @@ const link=(id,text,cls='')=>`<a href="${route(id)}" class="${cls}">${text||labe
 const btn=(id,ico,text)=>link(id,icon(ico)+e(text||labels[id]),'btn'+(id==='spec'?' primary':''));
 const panel=(title,body,aside='')=>`<section class="box"><div class="between title"><h2>${title}</h2>${aside}</div>${body}</section>`;
 const table=(headers,rows,msg='当前视角暂无记录')=>rows.length?`<table><thead><tr>${headers.map(h=>'<th>'+e(h)+'</th>').join('')}</tr></thead><tbody>${rows.map(r=>'<tr>'+r.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')}</tbody></table>`:empty(msg);
-const isLocal=()=>key==='local',pathUrl=p=>isLocal()&&p&&v.files.includes(p)&&!p.split('/').some(s=>!s||s==='.'||s==='..'||/[\\:]/.test(s))?(live?'/file/':'../../')+p.split('/').map(encodeURIComponent).join('/'):'';
+// Only files supported by the local viewer have a link. Snapshots stay read-only.
+const localFiles=new Set(D.views.local.files);
+const viewable=/\.(?:png|jpe?g|webp|gif|svg|woff2|mp4|html|css|js|py|tsx?|md|csv|txt|json|vue|ya?ml|go|rs|java|dart|kt|swift|sql)$/i;
+const isLocal=()=>key==='local',pathUrl=p=>isLocal()&&p&&localFiles.has(p)&&viewable.test(p)&&!p.split('/').some(s=>!s||s==='.'||s==='..'||/[\\:]/.test(s))?(live?'/file/':'../../')+p.split('/').map(encodeURIComponent).join('/'):'';
 function file(p,label){
  const path=(p||'').split('#')[0],url=pathUrl(path);
  return url?`<a href="${e(url)}" target="_blank" rel="noopener noreferrer">${e(label||p)} ↗</a>`:e(p||'—')
@@ -130,7 +133,7 @@ function feed(){
  <div><h3>研发动态　${link('branches',D.branches.length+' 个本地分支 ›')}</h3>${link('branches',D.branches.filter(x=>x.checked).length+' 个已检出工作区 · '+pr+'　›','clip')}</div>
  <div><h3>${e(D.base)} 最新提交</h3>${b?`<button class="clip" data-go="develop" data-next="timeline" title="${e(last?.title||b.head)}">${cut(b.head)}　${e(last?.title||'查看历史')} ↗</button>`:link('sync','暂无集成快照 · 查看来源')}</div>
  <div><h3>${e(D.base)} 任务台账</h3>${b?`<button data-go="develop" data-next="board">${b.tasks.length?'已完成 '+done(b)+' / '+b.tasks.length:'暂无登记'}　查看看板 ›</button>`:link('progress','先查看当前进度 ›')}</div>
- <div><h3>UI 预览　${link('design','全部 '+v.ui.length+' 项 ›')}</h3><div class="clip">${v.ui.length?v.ui.slice(0,3).map(r=>link('design',e(r.feature||platforms[r.platform]||r.id)+' ↗')).join('　'):link('design','查看设计流程 ›')}</div></div>
+ <div><h3>UI 预览　${link('design','全部 '+v.ui.length+' 项 ›')}</h3><div class="clip">${v.ui.length?v.ui.slice(0,3).map(r=>{const label=r.feature||platforms[r.platform]||r.id;return pathUrl(r.entry)?file(r.entry,label):link('design',e(label)+' ›')}).join('　'):link('design','查看设计流程 ›')}</div></div>
  </div>`;
 }
 function sourceCards(){
@@ -227,8 +230,8 @@ function board(){
   const ts=selected.filter(t=>states.length?states.includes(t.status):!groups.some(g=>g[1].includes(t.status)));
   return `<div class="lane"><div class="between"><h3>${label==='进行中'?'进行中及其他':label}</h3>${pill(ts.length,color)}</div>${ts.map(t=>`<button class="card wrap" data-task="${e(t.id)}"><div class="between"><small>${e(t.id)}</small>${badge(t.status)}</div><strong>${e(t.title)}</strong><small>${e(t.wave)}　${e(t.owner)}</small></button>`).join('')}</div>`
  }).join('');
- return panel(nav.board,v.tasks.length?`<div class="grid four lanes">${lanes}</div>`:empty('暂无登记任务。'+file('planning/ISSUE_CATALOG.csv','查看主台账')),searchBar(v.tasks.map(t=>t.wave)))+
- (v.candidates.length?panel('候选任务 · 尚未进入主台账',rows(v.candidates.filter(matches))):'')
+ return panel(nav.board,v.tasks.length?`<div class="grid four lanes">${lanes}</div>`:empty('暂无登记任务。'+file('planning/ISSUE_CATALOG.csv','查看主台账')),searchBar([...v.tasks,...v.candidates].map(t=>t.wave)))+
+ (v.candidates.length?panel('候选任务 · 尚未进入主台账',rows(v.candidates.filter(t=>matches(t)&&(!filter||t.wave===filter)))):'')
 }
 function progress(feature=false){
  const groups=group(v.tasks,t=>(feature?t.feature:t.wave)||'未分组');
@@ -356,6 +359,7 @@ function studio(){
 const renderers={home,studio,board,progress,flow,deps:dependency,map:fileMap,links:relations,ci,files,features:()=>progress(true),quality,versions,impact,report,decisions,branches,design,audit,health,diff:compare,timeline:()=>panel('项目时间轴 · 近 30 天',recent(v.recent.length))+trends(),sync:syncDetails,spec};
 function render(){
  header();
+ $('main').dataset.page=page;
  $('main').innerHTML=(page==='home'?home():`<div class="between"><div class="row">${link('home','项目总览')} › <h2>${labels[page]}</h2></div><small>${e(v.origin)} · ${e(v.branch)}　${e(v.phase)}</small></div>`+
  sourceCards()+sync()+(page in areas||['diff','health','studio'].includes(page)?shortcuts()+strip():'')+
  '<div class="stack" id="view">'+renderers[page]()+'</div>')+

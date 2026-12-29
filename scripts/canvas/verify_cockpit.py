@@ -122,10 +122,22 @@ def live(page, root, status):
         expect(page.locator("#close")).to_be_visible()
         page.locator("#close").click()
     page.locator("button[data-source=local]").click()
+    for path in ("studio", "progress", "flow", "deps", "map", "links", "ci", "files",
+                 "spec", "timeline", "studio/sync", "studio/health", "studio/diff", "studio/features",
+                 "studio/quality", "studio/versions", "studio/impact", "studio/report", "studio/decisions"):
+        page.goto(url + "#" + path)
+        expect(page.locator("main")).to_have_attribute("data-page", path.split("/")[-1])
+        expect(page.locator("#view h2").first).to_be_visible()
+        assert page.evaluate("document.body.scrollWidth <= innerWidth"), path
+
     for route, text in (("branches", BRANCH), ("audit", "W0"), ("design", "初版盘点原型")):
         page.goto(url + "#studio/" + route)
         expect(page.locator("body")).to_contain_text(text, use_inner_text=True)
 
+    page.locator("article img").first.evaluate("img => img.decode()")
+    page.locator("#textFilter").fill("盘点")
+    page.locator("#groupFilter").select_option("desktop")
+    page.locator("nav a").first.focus()
     # No navigation or explicit refresh after this point. Both watcher and client must update.
     ui_route(root, "更新后盘点原型")
     page.wait_for_function("""async prev => {
@@ -134,6 +146,10 @@ def live(page, root, status):
     }""", arg=status["rev"], polling=500, timeout=45000)
     expect(page.locator("body")).to_contain_text("更新后盘点原型", use_inner_text=True, timeout=30000)
     expect(page.locator("body")).not_to_contain_text("初版盘点原型", use_inner_text=True)
+    expect(page.locator("#textFilter")).to_have_value("盘点")
+    expect(page.locator("#groupFilter")).to_have_value("desktop")
+    page.locator("button[data-source=develop]").click()
+    expect(page.locator("a[href^='/file/']")).to_have_count(0)
 
 
 def verify(context, folder):
@@ -165,6 +181,8 @@ def verify(context, folder):
     page.on("console", lambda msg: errors.append(msg.text) if msg.type == "error" else None)
     classic(page, original)
     cockpit(page, (root / SNAPSHOT).as_uri())
+    for key in ("develop", "main"):
+        expect(page.locator(f"button[data-source={key}]")).to_be_disabled()
     seed(root)
     with watch(root) as status:
         origins.append(status["url"])
@@ -174,6 +192,8 @@ def verify(context, folder):
             page.goto("about:blank")
 
     for choice in ("classic", "cockpit"):
+        # A hash-only navigation reuses the previous file even after build replaces it.
+        page.goto("about:blank")
         config["canvas"]["template"] = choice
         (root / CONFIG).write_text(json.dumps(config, ensure_ascii=False), encoding="utf8")
         subprocess.run([*PANEL, "build"], cwd=root, env=bootstrap.ENV, check=True, timeout=90)
