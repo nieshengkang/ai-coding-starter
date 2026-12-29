@@ -11,7 +11,8 @@ param(
     [string]$Owner,
     [switch]$BrandIP,
     [switch]$Motion,
-    [switch]$NoCanvas
+    [switch]$NoCanvas,
+    [ValidateSet('classic','cockpit')][string]$CanvasTemplate
 )
 $ErrorActionPreference = 'Stop'
 $tool = Join-Path $PSScriptRoot 'bootstrap.py'
@@ -24,6 +25,9 @@ foreach ($item in @('Goal','Backend','Frontend','Storage','Owner')) {
 }
 if ($BrandIP) { $cli += '--brand-ip' }
 if ($Motion) { $cli += '--motion' }
+if ($PSBoundParameters.ContainsKey('CanvasTemplate')) {
+    $cli += @('--canvas-template', $CanvasTemplate.ToLowerInvariant())
+}
 if ($NoCanvas) { $cli += '--no-canvas' }
 & python -I -B -X utf8 $tool @cli
 if ($LASTEXITCODE -ne 0) { throw "Project initialization failed ($LASTEXITCODE)." }
