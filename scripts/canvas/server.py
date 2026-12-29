@@ -109,6 +109,13 @@ class Engine:
             raise ValueError("请在已初始化的独立 Git 项目使用")
         self.cfg, self.names = data.config(self.root)
         self.opt = self.cfg["canvas"]
+        layout = self.opt.get("template", "classic")
+        if layout not in ("classic", "cockpit"):
+            raise ValueError("canvas.template 只能是 classic 或 cockpit")
+        self.cockpit = None
+        if layout == "cockpit":
+            import cockpit
+            self.cockpit = cockpit
         self.dir = self.root / "docs/diagram"
         self.home = home_of(self.root)
         self.home.mkdir(parents=True, exist_ok=True)
@@ -179,7 +186,10 @@ class Engine:
 
     def update(self):
         local = ["refs/heads/" + n for n in self.names]
-        branches = vcs.branches(self.root, local[0])
+        if self.cockpit:
+            branches, hints = self.cockpit.branches(self.root, local[0])
+        else:
+            branches = vcs.branches(self.root, local[0])
         current = next((b for b in branches if b["current"]), None)
         if not current:
             raise ValueError("未识别当前工作树")
@@ -195,32 +205,41 @@ class Engine:
         if self.fetch_enabled and refs:
             tags += vcs.git(repo, "for-each-ref", "--format=%(refname) %(objectname)", "refs/tags")
         today = clock()[:10]
-        template = (HERE / "dashboard.html").read_text("utf-8")
+        template = (HERE / ("cockpit.html" if self.cockpit else "dashboard.html")).read_text("utf-8")
         rev = data.digest([self.cfg, today, meta, branches, refs, info, tags, template])
         if self.last == rev and all((self.dir / (NAME + ext)).exists() for ext in (".md", ".html")):
             return
         mode = self.cfg["mode"]
-        view = data.evaluate(files, data.load_texts(self.root, files), mode)
+        texts = data.load_texts(self.root, files)
+        view = data.evaluate(files, texts, mode)
         view.update(vcs.history(self.root, current["head"] or "HEAD"))
         if data.CATALOG in files:
             view["days"][-1]["done"] = data.counts(view)["DONE"]
         view.update(branch=current["branch"], head=current["head"], origin="工作区", ci=None)
         views = dict(local=view, develop=None, main=None)
+        if self.cockpit:
+            audits = dict(local=self.cockpit.audit(files, texts, view), develop=None, main=None)
         for key, name in zip(("develop", "main"), self.names):
             sha = refs.get(name)
             if not sha:
                 continue
             signature = (sha, today, tags)
             if self.views.get(name, (None,))[0] != signature:
-                item = data.evaluate(*data.snapshot(repo, sha), mode)
+                paths, sources = data.snapshot(repo, sha)
+                item = data.evaluate(paths, sources, mode)
                 item.update(vcs.history(repo, sha))
-                self.views[name] = (signature, item)
+                audit = self.cockpit.audit(paths, sources, item) if self.cockpit else None
+                self.views[name] = (signature, item, audit)
+            if self.cockpit:
+                audits[key] = self.views[name][2]
             views[key] = dict(self.views[name][1], branch=name, head=sha, origin=origin,
                               ci=info.get("ci", {}).get(name))
         bundle = dict(name=data.clean(self.cfg["name"]), mode=mode, rev=rev, time=clock(),
                       branches=[{k: v for k, v in row.items() if k != "stamp"} for row in branches],
                       base=self.names[0], release=self.names[1], prs=info.get("prs"),
                       releases=info.get("releases"), views=views)
+        if self.cockpit:
+            self.cockpit.enrich(bundle, self.cfg, audits, hints, self.fetch_enabled, self.github_enabled)
         self.publish(bundle, template)
         self.allowed_files = set(files)
         self.last = rev
@@ -258,6 +277,8 @@ def listener(engine, port):
             policy = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src data:; frame-ancestors 'none'; base-uri 'none'"
             try:
                 if path in ("/", "/index.html"):
+                    if engine.cockpit:
+                        policy = policy.replace("img-src data:", "img-src 'self' data:")
                     body = (engine.dir / (NAME + ".html")).read_bytes()
                     content = "text/html; charset=utf-8"
                 elif path == "/revision.json":
