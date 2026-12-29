@@ -19,6 +19,16 @@ Starter 2.0 支持通过一条命令从当前已提交的模板新建项目，�
 
 使用个人 Codex Skills 时，可以说“用 $ai-project-bootstrap 建一个盘点项目，员工用手机，主管用后台，先做 W0”。命令行可独立运行。移动端、企业桌面与纯服务按[业务路径分配工作流](docs/05-ui-design/README.md)。
 
+### 选择研发全景
+
+省略参数时沿用经典版（`classic`）。桌面驾驶舱（`cockpit`）适合在大屏同时查看任务、分支、交付差异与设计稿。这个选项只决定研发工具界面。业务端型仍由 `-Platform` 指定，手机项目也可以使用桌面驾驶舱。
+
+```powershell
+./scripts/New-AIProject.ps1 -Target ../inventory-desk -Name '仓储盘点' -Mode full -Platform desktop,backend -CanvasTemplate cockpit
+```
+
+Python 入口对应 `--canvas-template cockpit`。选择驾驶舱时同时保留经典模板。Windows 下双击新项目的 `scripts/启动研发全景控制台.bat` 可开启本机自动同步。查看[驾驶舱与经典版切换说明](docs/08-engineering/PROJECT-BOOTSTRAP.md#cockpit)。
+
 ## 两种使用档位
 
 | 档位 | 适用场景 | 需要启用 |

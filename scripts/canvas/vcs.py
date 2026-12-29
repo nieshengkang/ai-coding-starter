@@ -55,7 +55,7 @@ def git(root: Path, *args: str) -> str:
     return _run(root, *args).decode("utf-8", errors="replace")
 
 
-def _changes(path):
+def _changes(path, details=None):
     diff = git(path, "status", "--porcelain=v1", "--no-renames", "-z",
                "--untracked-files=all", "--ignore-submodules=all")
     count, stamp = 0, hashlib.sha256()
@@ -64,11 +64,15 @@ def _changes(path):
             continue
         count += 1
         stamp.update(row.encode())
+        if details is not None:
+            details["_paths"].append(row[3:])
         try:
             stat = (path / row[3:]).lstat()
         except FileNotFoundError:
             continue
         stamp.update(f"{stat.st_size}:{stat.st_mtime_ns}".encode())
+        if details is not None:
+            details["_mtime"] = max(details.get("_mtime", stat.st_mtime), stat.st_mtime)
     return count, stamp.hexdigest()[:20]
 
 
@@ -84,7 +88,7 @@ def _rev(root, ref):
         return ""
 
 
-def branches(root: Path, base: str) -> list[dict]:
+def branches(root: Path, base: str, *, details=False) -> list[dict]:
     """Inspect all refs, including undisturbed new branches and detached checkouts.
 
     merged applies to the commit only. A new branch at the base has no unique
@@ -92,8 +96,17 @@ def branches(root: Path, base: str) -> list[dict]:
     """
     root = root.resolve()
     base_sha = _rev(root, base)
-    refs = git(root, "for-each-ref", "--format=%(refname:lstrip=2)%00%(objectname)", "refs/heads")
-    names = dict(line.split("\0", 1) for line in refs.split("\n") if line)
+    fmt = "--format=%(refname:lstrip=2)%00%(objectname)"
+    if details:
+        fmt += "%00%(committerdate:unix)"
+    names, dates = {}, {}
+    for line in git(root, "for-each-ref", fmt, "refs/heads").split("\n"):
+        if not line:
+            continue
+        branch, sha, *date = line.split("\0")
+        names[branch] = sha
+        if date:
+            dates[sha] = date[0]
     rows = []
     for item in git(root, "worktree", "list", "--porcelain", "-z").split("\0\0"):
         fields = dict(s.split(" ", 1) for s in item.split("\0") if " " in s)
@@ -111,16 +124,18 @@ def branches(root: Path, base: str) -> list[dict]:
     def observe(item):
         branch, sha, path = item
         count, stamp, ahead = None, "", None
+        # Private inputs for the optional cockpit adapter. Never publish raw worktree paths.
+        extra = {"_paths": [], "_commit": dates.get(sha, "")} if details else {}
         if path:
             try:
-                count, stamp = _changes(path)
+                count, stamp = _changes(path, extra) if details else _changes(path)
             except (OSError, RuntimeError):
                 pass  # Unavailable is distinct from a clean worktree.
         if sha and base_sha:
             ahead = _ahead(root, base_sha, sha)
         return dict(branch=_label(branch), head=sha, checked=bool(path),
                     current=bool(path and path.resolve() == root), dirty=count,
-                    ahead=ahead, merged=None if ahead is None else ahead == 0, stamp=stamp)
+                    ahead=ahead, merged=None if ahead is None else ahead == 0, stamp=stamp, **extra)
 
     with ThreadPoolExecutor(max_workers=4) as pool:
         return sorted(pool.map(observe, rows), key=lambda r: (not r["current"], not r["checked"], r["branch"]))
