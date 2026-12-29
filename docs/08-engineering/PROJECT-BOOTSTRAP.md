@@ -36,7 +36,39 @@ python -I -B -X utf8 scripts/bootstrap.py --target ../inventory --name '仓储�
 
 每个工作树只允许一个发布进程。默认使用 127.0.0.1 随机端口，Ctrl+C 也可停止。编辑项目配置后重新启动。默认不注册开机任务。
 
-## 4. 阅读与核对
+<a id="cockpit"></a>
+### 桌面驾驶舱与经典版互换
+
+| 初始化参数 | 带入新项目的内容 |
+|---|---|
+| 省略、`-CanvasTemplate classic` 或 `--canvas-template classic` | 原有经典版。旧配置没有 `canvas.template` 时也沿用经典版 |
+| `-CanvasTemplate cockpit` 或 `--canvas-template cockpit` | 默认展示桌面驾驶舱，保留 `dashboard.html` 经典版及其运行能力，附 Windows 启动入口 |
+
+在 Starter 根目录运行下面一条命令即可创建双模板项目。`cockpit` 需要启用全景，不能同时指定 `--no-canvas`。普通经典版项目没有附带驾驶舱文件，单改配置无法补齐。
+
+```powershell
+python -I -B -X utf8 scripts/bootstrap.py --target ../inventory-desk --name '仓储盘点' --mode full --platform desktop backend --canvas-template cockpit
+```
+
+在新项目内双击 `scripts/启动研发全景控制台.bat`，脚本优先复用本工作树已启动的地址。也可以在新项目根目录运行下列 PowerShell 命令，按需单独执行。
+
+| 操作 | 命令 |
+|---|---|
+| 后台监听，暂不打开浏览器 | `./scripts/Manage-CanvasSync.ps1 -Action start -NoOpen` |
+| 查看本机网址、运行状态与登录自启 | `./scripts/Manage-CanvasSync.ps1 -Action status` |
+| 启动并注册当前用户登录时自启 | `./scripts/Manage-CanvasSync.ps1 -Action install` |
+| 取消该工作树的登录自启，保留本次运行 | `./scripts/Manage-CanvasSync.ps1 -Action uninstall` |
+| 停止该工作树的监听 | `./scripts/Manage-CanvasSync.ps1 -Action stop` |
+
+**切换和回退**　先停止本项目的监听，在 `.ai/project-config.json` 中把 `canvas.template` 设为 `classic` 或 `cockpit`，运行 `python scripts/canvas_panel.py build`，重新打开生成的页面。需要持续同步时再次启动监听。两版使用同一套业务资料与输出路径。迁移或删除工作树前先取消已有登录项并停止服务。
+
+**查看数据**　顶部三个视角依次对应工作区、集成分支、发布分支。没有分支时保留空态。按 `/` 搜索任务、功能和文件。在「分支动态」看本机新分支、工作树改动和共改路径数。任务线索来自分支名与改动路径中的显式任务编号。共改路径仍需人工判断是否存在冲突。「台账核对」独立读取同一份输入快照，对照项目台账、候选、设计路线、证据索引与全景结果。指纹和数量用于核对展示，验收结论依照原始资料确认。
+
+**设计入口**　`planning/UI_ROUTES.csv` 的 `entry`、`code` 和 `evidence` 填项目内相对路径。当前研发视角支持显示本地图片缩略图和打开受支持的文件。分支快照只展示路径。设计流程按业务端型从项目配置读取，`mobile` 用 `app-ui-flow`，`desktop` 和 `admin-web` 用 `b2b-desktop-ui-flow`。纯后端可以不登记 UI 路线。
+
+本机静态快照含项目资料。局域网分享、远端读取与 GitHub 元数据均默认关闭。如需局域网只读摘要，先停止当前监听，再按第 5 节显式开启。两版均仅分享五类任务计数和时间。
+
+## 4. 经典版阅读与核对
 
 | 视图 | 主要用法 |
 |---|---|
