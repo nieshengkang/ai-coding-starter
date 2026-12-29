@@ -6,7 +6,6 @@ import json
 import posixpath
 import re
 from collections import Counter
-from pathlib import Path
 from urllib.parse import unquote
 
 import vcs
@@ -128,7 +127,7 @@ def rows(text, required, key):
         if None in raw or None in raw.values():
             raise ValueError("CSV 列数错误")
         r = {k: clean(v) for k, v in raw.items()}
-        if not r[key] or r[key] in seen or ("issue_id" == key and not r["status"]):
+        if not r[key] or r[key] in seen or (key == "issue_id" and not r["status"]):
             raise ValueError("CSV 标识或状态为空，或标识重复")
         seen.add(r[key])
         yield r
@@ -150,7 +149,7 @@ def table(text):
     for line in text.splitlines():
         if line.startswith("|"):
             cells = [clean(c.strip().strip(chr(96))) for c in line.strip("| ").split("|")]
-            if cells and cells[0] and not any(w in cells[0] for w in ("---", "暂无", "任务 /", "ID")):
+            if cells and cells[0] and cells[0] != "ID" and not any(w in cells[0] for w in ("---", "暂无", "任务 /")):
                 yield cells
 
 
@@ -164,6 +163,13 @@ def evaluate(files, texts, mode):
             state[match[1]] = clean(match[2].replace(chr(96), ""))
     if not state.get("CURRENT_PHASE"):
         issues.append("未读取到当前阶段")
+    if state.get("CURRENT_PHASE", "").startswith("W0"):
+        for p, body in texts.items():
+            if p == "AGENTS.md" or (p.startswith(("docs/00-ssot/", "docs/02-architecture/")) and p.endswith(".md")):
+                gaps = len(re.findall(r"\{\{[^{}\n]+\}\}", body))
+                if gaps:
+                    issues.append(f"W0 · {p} 有 {gaps} 处占位符待核对")
+        issues.append("W0 · 请按 FIRST-PROMPT.md 核对审核人、所有权、业务检查命令与首批切片。")
     if mode == "FULL" and CATALOG not in texts:
         issues.append("未找到主任务台账")
     registered = list(tasks(texts[CATALOG])) if CATALOG in texts else []

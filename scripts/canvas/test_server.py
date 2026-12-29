@@ -118,6 +118,14 @@ class CanvasTest(unittest.TestCase):
 
     def test_data_contracts_and_lite(self):
         self.assertEqual(data.evaluate([], {}, "LITE")["tasks"], [])
+        draft = {data.STATE: "- **CURRENT_PHASE**: W0_BOOTSTRAP_VALIDATION",
+                 "AGENTS.md": "{{PROJECT_NAME}} and {{CHECK_CMD}}",
+                 "docs/00-ssot/01-SSOT-DRAFT.md": "{{rule}}",
+                 "planning/issues/template.md": "{{irrelevant}}"}
+        notes = data.evaluate(list(draft), draft, "FULL")["issues"]
+        self.assertTrue(any("AGENTS.md" in n and "2 处" in n for n in notes))
+        self.assertTrue(any("SSOT-DRAFT" in n and "1 处" in n for n in notes))
+        self.assertFalse(any("template.md" in n for n in notes))
         for bad in (CAT + CAT.splitlines()[1], "issue_id,title,status\nA,task\n", "issue_id,title,status\nA,task,\n"):
             with self.assertRaises(ValueError):
                 list(data.tasks(bad))
