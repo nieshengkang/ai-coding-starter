@@ -7,6 +7,18 @@
 3. **并发互踩** → 用 `Git Worktree` 物理隔离 + `.ai/OWNERSHIP.md` 独占编辑权 + 契约先行（CCR）支撑并行。
 4. **虚假完成** → 用 CI 门禁 + 架构脚本 + `planning/progress/` 真实证据留痕，严禁拿 Mock 冒充真实联调。
 
+## 快速建立独立项目
+
+Starter 2.0 支持通过一条命令从当前已提交的模板新建项目，带入 W0 草案、按端型选择的 UI 计划和可离线打开的研发全景。原有手动方式继续保留。
+
+```powershell
+./scripts/New-AIProject.ps1 -Target ../inventory -Name '仓储盘点' -Mode full -Platform mobile,admin-web,backend
+```
+
+使用 Python 3.10+、Git 2.37+。进入新目录后，运行 `python scripts/canvas_panel.py` 打开自动刷新的本机全景。首次运行不提交、不配置远端。详见[初始化、三视角与验收](docs/08-engineering/PROJECT-BOOTSTRAP.md)。
+
+使用个人 Codex Skills 时，可以说“用 $ai-project-bootstrap 建一个盘点项目，员工用手机，主管用后台，先做 W0”。命令行可独立运行。移动端、企业桌面与纯服务按[业务路径分配工作流](docs/05-ui-design/README.md)。
+
 ## 两种使用档位
 
 | 档位 | 适用场景 | 需要启用 |
@@ -14,7 +26,7 @@
 | **轻量版（Lite）** | 个人项目 / MVP / 单端或简单前后端 | `AGENTS.md` + `WORK_STATE.md` + `docs/00-ssot/` + `CCR` + `ci.yml` |
 | **完整版（Full）** | 多端复杂业务 / 长周期 / 多 Agent 并行 | 全部目录（含 `.ai/roles/`、`OWNERSHIP.md`、Wave 协议、Worktree 脚本、证据留痕） |
 
-## 如何使用本模板
+## 手动使用本模板
 
 1. 在 GitHub 点击 **Use this template**（或复制本目录）创建你的新项目仓库。
 2. 打开 [START-NEW-PROJECT.md](START-NEW-PROJECT.md)，按 **15 分钟填空清单**替换占位符。
