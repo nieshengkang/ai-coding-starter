@@ -101,8 +101,10 @@ def classic(page, root):
 
 
 def cockpit(page, url):
-    page.goto(url + "#board")
+    page.goto(url + "#home")
     expect(page.locator("h1")).to_contain_text("研发驾驶舱")
+    page.goto(url + "#board")
+    expect(page.locator("#view h2").first).to_contain_text("Wave 看板")
     for key in ("local", "develop", "main"):
         expect(page.locator(f"button[data-source={key}]")).to_be_visible()
 
@@ -119,6 +121,7 @@ def live(page, root, status):
         hit.click()
         expect(page.locator("#close")).to_be_visible()
         page.locator("#close").click()
+    page.locator("button[data-source=local]").click()
     for route, text in (("branches", BRANCH), ("audit", "W0"), ("design", "初版盘点原型")):
         page.goto(url + "#studio/" + route)
         expect(page.locator("body")).to_contain_text(text, use_inner_text=True)
@@ -184,7 +187,7 @@ def verify(context, folder):
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="starter cockpit ") as tmp, sync_playwright() as pl:
         browser = pl.chromium.launch(channel="msedge" if os.name == "nt" else None, headless=True,
-                                     args=["--disable-background-networking"])
+                                     args=["--disable-background-networking", "--no-proxy-server"])
         try:
             verify(browser.new_context(viewport={"width": 1440, "height": 960}, service_workers="block"), Path(tmp))
         finally:
